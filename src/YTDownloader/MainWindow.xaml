@@ -1,0 +1,214 @@
+﻿<Window x:Class="YTDownloader.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:YTDownloader.Core;assembly=YTDownloader.Core"
+        xmlns:local="clr-namespace:YTDownloader"
+        Title="Video Downloader"
+        Width="1280" Height="820" MinWidth="720" MinHeight="460"
+        Icon="pack://application:,,,/Assets/app.ico"
+        FontFamily="{StaticResource UiFont}"
+        UseLayoutRounding="True"
+        Background="{DynamicResource AppBackgroundBrush}"
+        AllowDrop="True">
+
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="TaskbarInfo" />
+    </Window.TaskbarItemInfo>
+
+    <Window.Resources>
+        <DataTemplate x:Key="DownloadItemTemplate" DataType="{x:Type core:DownloadItem}">
+            <Grid Margin="0,3" Background="Transparent" ToolTip="{Binding ToolTipText}" ToolTipService.InitialShowDelay="900">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="80" Height="45" CornerRadius="6" Background="{DynamicResource AppRaisedBrush}" ClipToBounds="True">
+                    <Grid>
+                        <TextBlock Text="&#xE8B2;" FontFamily="{StaticResource IconFont}" FontSize="18" Opacity="0.35"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image local:Thumb.DecodeWidth="160" local:Thumb.Url="{Binding ThumbnailUrl}" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,0" FontSize="12" TextTrimming="CharacterEllipsis" Style="{StaticResource SecondaryText}">
+                        <Run Text="{Binding FormatLabel, Mode=OneWay}" /><Run Text="    " /><Run Text="{Binding StatusText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}" /><Run Text="    " /><Run Text="{Binding DetailText, Mode=OneWay}" />
+                    </TextBlock>
+                    <ProgressBar Height="3" MinHeight="3" Margin="0,6,0,0" Maximum="100"
+                                 Value="{Binding Progress, Mode=OneWay}"
+                                 IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                 Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ItemIconButton}" Content="&#xE768;" ToolTip="{local:T '파일 열기(재생)'}" Click="ItemOpen_Click"
+                            Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource ItemIconButton}" Content="&#xE8B7;" ToolTip="{local:T '폴더에서 보기'}" Click="ItemFolder_Click"
+                            Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource ItemIconButton}" Content="&#xE946;" ToolTip="{local:T '오류 정보와 해결 방법'}" Click="ItemError_Click"
+                            Visibility="{Binding IsFailed, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource ItemIconButton}" Content="&#xE72C;" ToolTip="{local:T '다시 시도'}" Click="ItemRetry_Click"
+                            Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource ItemIconButton}" Content="&#xE711;" ToolTip="{local:T '취소'}" Click="ItemCancel_Click"
+                            Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource ItemIconButton}" Content="&#xE74D;" ToolTip="{local:T '목록에서 지우기(파일은 남음)'}" Click="ItemRemove_Click"
+                            Visibility="{Binding CanRemove, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid" Background="{DynamicResource AppBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition x:Name="PanelRow" Height="210" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 도구 모음 -->
+        <Border x:Name="ToolbarBorder" Grid.Row="0" Padding="10,8"
+                Background="{DynamicResource AppBackgroundBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="{local:T '뒤로 (Alt+←)'}" Click="Back_Click" IsEnabled="False" />
+                    <Button x:Name="ForwardButton" Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="{local:T '앞으로 (Alt+→)'}" Click="Forward_Click" IsEnabled="False" />
+                    <Button x:Name="ReloadButton" Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="{local:T '새로고침 (F5)'}" Click="Reload_Click" />
+                    <Button x:Name="HomeButton" Style="{StaticResource IconButton}" Content="&#xE80F;" ToolTip="{local:T 'YouTube 홈'}" Click="Home_Click" />
+                </StackPanel>
+
+                <Grid Grid.Column="1" Margin="10,0">
+                    <TextBox x:Name="AddressBox" Style="{StaticResource AddressBoxStyle}" AutomationProperties.Name="{local:T '주소 또는 검색어'}"
+                             KeyDown="AddressBox_KeyDown"
+                             GotKeyboardFocus="AddressBox_GotKeyboardFocus"
+                             PreviewMouseLeftButtonDown="AddressBox_PreviewMouseLeftButtonDown"
+                             TextChanged="AddressBox_TextChanged"
+                             ToolTip="{local:T 'YouTube 검색어나 영상 주소를 입력하세요 (Ctrl+L)'}" />
+                    <TextBlock x:Name="AddressPlaceholder" Margin="16,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Style="{StaticResource TertiaryText}"
+                               Text="{local:T 'YouTube 검색 또는 영상 주소 붙여넣기'}" />
+                </Grid>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button x:Name="GoButton" Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="{local:T '검색 / 이동 (Enter)'}" Click="Go_Click" />
+                    <Button x:Name="DownloadButton" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
+                            Click="Download_Click" ToolTip="{local:T '지금 보는 영상 다운로드 (Ctrl+D)'}" IsEnabled="False">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="{local:T '다운로드'}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Margin="6,0,0,0" Content="&#xE713;" ToolTip="{local:T '설정 (Ctrl+,)'}" Click="Settings_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 알림 줄 -->
+        <Border x:Name="InfoBar" Grid.Row="1" Padding="14,6,8,6" Margin="10,0,10,8" Visibility="Collapsed" CornerRadius="8"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
+                Background="{DynamicResource AppRaisedBrush}">
+            <DockPanel>
+                <TextBlock x:Name="InfoBarIcon" DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" FontSize="15"
+                           VerticalAlignment="Center" Text="&#xE946;" />
+                <Button x:Name="InfoBarClose" DockPanel.Dock="Right" Style="{StaticResource ItemIconButton}" Content="&#xE711;"
+                        ToolTip="{local:T '닫기'}" Click="InfoBarClose_Click" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="InfoBarAction1" Style="{StaticResource SmallAccentButton}" Visibility="Collapsed" Click="InfoBarAction1_Click" />
+                    <Button x:Name="InfoBarAction2" Style="{StaticResource SmallButton}" Visibility="Collapsed" Click="InfoBarAction2_Click" />
+                </StackPanel>
+                <TextBlock x:Name="InfoBarText" Margin="10,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
+        <!-- 내장 YouTube 화면 (WebView2는 코드에서 생성: 비정상 종료 시 다시 만들기 위함) -->
+        <Grid x:Name="BrowserHost" Grid.Row="2" Background="#0F0F0F">
+            <StackPanel x:Name="BrowserPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
+                <TextBlock x:Name="PlaceholderText" Text="{local:T 'YouTube 화면을 준비하는 중…'}" FontSize="15" TextWrapping="Wrap"
+                           TextAlignment="Center" Style="{StaticResource SecondaryText}" />
+                <Button x:Name="PlaceholderButton" Margin="0,14,0,0" HorizontalAlignment="Center" Visibility="Collapsed"
+                        Click="PlaceholderButton_Click" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 목록 크기 조절(노치 탭 옆 빈 곳을 끌어서) -->
+        <GridSplitter x:Name="PanelSplitter" Grid.Row="3" Height="20" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" ShowsPreview="False"
+                      Background="Transparent" DragCompleted="PanelSplitter_DragCompleted"
+                      Focusable="False" />
+
+        <!-- 다운로드 목록 -->
+        <Border x:Name="DownloadPanel" Grid.Row="4" Background="{DynamicResource AppSurfaceBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Margin="16,8,10,4">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="RetryAllButton" Style="{StaticResource SmallButton}" Content="{local:T '실패·중단 항목 다시 시도'}" Click="RetryAll_Click" Visibility="Collapsed" />
+                        <Button x:Name="ClearFinishedButton" Style="{StaticResource SmallButton}" Content="{local:T '완료 항목 지우기'}" Click="ClearFinished_Click" />
+                        <Button Style="{StaticResource SmallButton}" Content="{local:T '저장 폴더 열기'}" Click="OpenDownloadFolder_Click" />
+                    </StackPanel>
+                    <TextBlock Text="{local:T '다운로드|목록'}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                    <TextBlock x:Name="PanelSummary" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12" Style="{StaticResource SecondaryText}" />
+                </DockPanel>
+                <ListBox x:Name="DownloadList" Grid.Row="1" Margin="6,0,6,6"
+                         ItemTemplate="{StaticResource DownloadItemTemplate}"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.ScrollUnit="Pixel"
+                         SelectionMode="Extended"
+                         BorderThickness="0" Background="Transparent"
+                         KeyDown="DownloadList_KeyDown"
+                         MouseDoubleClick="DownloadList_MouseDoubleClick"
+                         ContextMenuOpening="DownloadList_ContextMenuOpening">
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem x:Name="MenuOpenFile" Header="{local:T '파일 열기'}" Click="MenuOpenFile_Click" />
+                            <MenuItem x:Name="MenuShowInFolder" Header="{local:T '폴더에서 보기'}" Click="MenuShowInFolder_Click" />
+                            <MenuItem x:Name="MenuOpenPage" Header="{local:T '영상 페이지 열기'}" Click="MenuOpenPage_Click" />
+                            <MenuItem x:Name="MenuCopyLink" Header="{local:T '영상 링크 복사'}" Click="MenuCopyLink_Click" />
+                            <Separator />
+                            <MenuItem x:Name="MenuRetry" Header="{local:T '다시 시도'}" Click="MenuRetry_Click" />
+                            <MenuItem x:Name="MenuCancel" Header="{local:T '취소'}" Click="MenuCancel_Click" />
+                            <MenuItem x:Name="MenuErrorInfo" Header="{local:T '오류 정보…'}" Click="MenuErrorInfo_Click" />
+                            <Separator />
+                            <MenuItem x:Name="MenuRemove" Header="{local:T '목록에서 지우기'}" InputGestureText="Del" Click="MenuRemove_Click" />
+                            <MenuItem x:Name="MenuDeleteFile" Header="{local:T '파일 삭제(휴지통)…'}" Click="MenuDeleteFile_Click" />
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                </ListBox>
+                <TextBlock x:Name="EmptyListText" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                           Style="{StaticResource TertiaryText}" TextWrapping="Wrap" Margin="20,0"
+                           Text="{local:T '아직 받은 영상이 없습니다.&#x0a;영상을 연 뒤 [다운로드]를 누르거나, 주소창에 링크를 붙여 넣으세요.'}" />
+            </Grid>
+        </Border>
+
+        <!-- 상태 표시줄 -->
+        <Border x:Name="StatusBarBorder" Grid.Row="5" Padding="16,4" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource AppBorderBrush}" Background="{DynamicResource AppSurfaceBrush}">
+            <DockPanel>
+                <TextBlock x:Name="StatusRight" DockPanel.Dock="Right" FontSize="12" Style="{StaticResource SecondaryText}" />
+                <TextBlock x:Name="StatusText" FontSize="12" TextTrimming="CharacterEllipsis" Style="{StaticResource SecondaryText}" Text="{local:T '준비'}" />
+            </DockPanel>
+        </Border>
+
+        <!-- 다운로드 목록 펼치기/접기: 목록(접혔으면 상태 표시줄) 위로 튀어나온 노치 모양 탭. 목록·상태 표시줄 위에 그려지도록 마지막에 둔다. -->
+        <Button x:Name="PanelNotch" Grid.Row="3" Style="{StaticResource NotchButton}" Click="PanelNotch_Click">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="PanelNotchGlyph" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+                <TextBlock x:Name="PanelBadge" Margin="6,0,0,0" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Collapsed" />
+            </StackPanel>
+        </Button>
+    </Grid>
+</Window>

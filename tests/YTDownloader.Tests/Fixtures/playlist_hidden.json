@@ -1,0 +1,137 @@
+{
+ "id": "PLQwRmTwWx0ubcpv0SkHroupj1LqW5_Va5",
+ "title": "No copyright lofi music",
+ "availability": "public",
+ "channel": "Chillpeach",
+ "uploader": "Chillpeach",
+ "_type": "playlist",
+ "extractor_key": "YoutubeTab",
+ "extractor": "youtube:tab",
+ "webpage_url": "https://www.youtube.com/playlist?list=PLQwRmTwWx0ubcpv0SkHroupj1LqW5_Va5",
+ "playlist_count": 60,
+ "entries": [
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "DSWYAclv2I8",
+   "url": "https://www.youtube.com/watch?v=DSWYAclv2I8",
+   "title": "[no copyright music] 'In Dreamland ' background music",
+   "duration": 187,
+   "channel": "Chillpeach",
+   "uploader": "Chillpeach",
+   "live_status": null,
+   "availability": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "HsNoGjdNneI",
+   "url": "https://www.youtube.com/watch?v=HsNoGjdNneI",
+   "title": null,
+   "duration": null,
+   "live_status": null,
+   "availability": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "rKi3oL2UDew",
+   "url": "https://www.youtube.com/watch?v=rKi3oL2UDew",
+   "title": "[no copyright music] '2:00 AM' cute background music",
+   "duration": 149,
+   "channel": "Chillpeach",
+   "uploader": "Chillpeach",
+   "live_status": null,
+   "availability": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "zJl95j_Pd7c",
+   "url": "https://www.youtube.com/watch?v=zJl95j_Pd7c",
+   "title": null,
+   "duration": null,
+   "live_status": null,
+   "availability": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "7xCTM7VPowo",
+   "url": "https://www.youtube.com/watch?v=7xCTM7VPowo",
+   "title": "Space Aquarium - Lofi Study & Relaxation Music for Deep Focus",
+   "duration": 126,
+   "channel": "CozyEra",
+   "uploader": "CozyEra",
+   "live_status": null,
+   "availability": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "AAAAAAAAAAA",
+   "url": "https://www.youtube.com/watch?v=AAAAAAAAAAA",
+   "title": "[Private video]",
+   "duration": null,
+   "channel": null,
+   "uploader": null,
+   "live_status": null,
+   "availability": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "BBBBBBBBBBB",
+   "url": "https://www.youtube.com/watch?v=BBBBBBBBBBB",
+   "title": "[Deleted video]",
+   "duration": null,
+   "channel": null,
+   "uploader": null,
+   "live_status": null,
+   "availability": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "CCCCCCCCCCC",
+   "url": "https://www.youtube.com/watch?v=CCCCCCCCCCC",
+   "title": "Members only clip",
+   "duration": 61,
+   "channel": "Chillpeach",
+   "uploader": "Chillpeach",
+   "live_status": null,
+   "availability": "subscriber_only"
+  },
+  {
+   "_type": "url",
+   "ie_key": "Generic",
+   "id": "clip-1",
+   "url": "https://example.com/media/clip-1.mp4",
+   "title": "Generic clip",
+   "duration": 12.5,
+   "uploader": "example",
+   "thumbnails": [
+    {
+     "url": "https://example.com/t-small.jpg"
+    },
+    {
+     "url": "https://example.com/t-large.jpg"
+    }
+   ]
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "DDDDDDDDDDD",
+   "title": "no url and bad id is fine because id is valid"
+  },
+  {
+   "_type": "url",
+   "ie_key": "Generic",
+   "id": "no-url",
+   "title": "skipped: no url"
+  },
+  null,
+  "not an object"
+ ]
+}

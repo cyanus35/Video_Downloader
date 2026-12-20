@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Company>Video Downloader</Company>
+    <Product>Video Downloader</Product>
+    <Copyright>Copyright (c) 2026</Copyright>
+    <Deterministic>true</Deterministic>
+    <!-- 배포 크기 절감: 한국어 외 프레임워크 리소스는 포함하지 않음 -->
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <!-- WPF Fluent 테마(ThemeMode)는 실험적 API로 표시되어 있음 -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>
