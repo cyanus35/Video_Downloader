@@ -7,8 +7,6 @@
 Video Downloader is a Windows app with YouTube built right into it. Browse and watch the way you normally would, and when you find something you want to keep, hit **Download** on the video page.
 No copying links into some other website, no extra steps.
 
-It's built to stay light. An old laptop or a basic office PC (4 cores, 8 GB of RAM) should handle it without trouble.
-
 ![Picking two ranges of "Me at the zoo" and downloading them with Video Downloader](docs/images/demo.gif)
 
 - Save as video (MP4), MP3 or M4A, at anything from the best available quality down to 360p.
