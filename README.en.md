@@ -107,7 +107,9 @@ Settings, download history and the downloaded tools live in a different place de
 
 ## Please note
 
-Only use what you download for your own personal viewing. Re-uploading or commercially using copyrighted videos goes against copyright law and YouTube's Terms of Service.
+YouTube's Terms of Service don't allow downloads that YouTube hasn't permitted. Please only use this app for your own videos, or ones whose owner has said it's fine. Re-uploading copyrighted videos or using them commercially without permission can also break copyright law.
+
+If you turn on **Use login cookies**, YouTube could suspend that account, so only use it when you really need to. Video Downloader isn't affiliated with YouTube or Google.
 
 ## Building it yourself
 
