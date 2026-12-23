@@ -498,6 +498,11 @@ internal static class StringsDe
         ["끝 시각"] = "Endzeit",
         ["전체"] = "Ganzes Video",
         ["시작과 끝 시각을 확인하세요."] = "Prüfen Sie Start- und Endzeit.",
+        ["+ 구간 추가"] = "+ Ausschnitt hinzufügen",
+        ["구간 {0}개 다운로드"] = "{0} Ausschnitte herunterladen",
+        ["구간 {0}개를 다운로드 목록에 추가했습니다."] = "Ausschnitte zu Downloads hinzugefügt: {0}",
+        ["다른 구간과 겹칩니다."] = "Überschneidet sich mit einem anderen Ausschnitt.",
+        ["{0} (오른쪽 클릭: 삭제)"] = "{0} (Rechtsklick zum Löschen)",
         ["다운로드|목록"] = "Downloads",
     };
 }

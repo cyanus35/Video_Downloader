@@ -45,7 +45,7 @@
     <Style TargetType="Hyperlink">
         <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <!-- 다운로드 목록을 펼치고 접는 노치 모양 탭(아래 패널·상태 표시줄 위로 튀어나옴) -->
+    <!-- 다운로드 목록을 펼치고 접는 노치 모양 탭(목록·상태 표시줄 위로 튀어나옴) -->
     <Style x:Key="NotchButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="True" />
@@ -77,6 +77,19 @@
                             <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AppHoverBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 끌어서 높이를 바꾸는 가장자리(보이지 않음) -->
+    <Style x:Key="ResizeEdge" TargetType="Thumb">
+        <Setter Property="Cursor" Value="SizeNS" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

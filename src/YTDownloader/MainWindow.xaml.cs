@@ -50,6 +50,7 @@ public partial class MainWindow : Window
     private readonly List<DateTime> _renderFailures = new();
     private bool _hwSuggestionShown;
     private bool _isFullScreen;
+    private bool _floatInFullScreen;
     private WindowState _fsPrevState;
     private WindowStyle _fsPrevStyle;
     private ResizeMode _fsPrevResize;
@@ -118,7 +119,8 @@ public partial class MainWindow : Window
         {
             int interrupted = AppServices.Downloads.LoadHistory();
             UpdateDownloadSummary();
-            SetPanelVisible(AppServices.Settings.DownloadPanelVisible, save: false);
+            // 목록은 YouTube 화면을 덮으므로, 보여 줄 것이 없으면 펼치지 않고 시작한다
+            SetPanelVisible(AppServices.Settings.DownloadPanelVisible && AppServices.Downloads.Items.Count > 0, save: false);
             _ = InitializeWebViewAsync();
 
             if (App.PreviousSession is { UncleanExit: true } prev)
@@ -221,6 +223,9 @@ public partial class MainWindow : Window
                 DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 15, 15, 15),
             };
             BrowserHost.Children.Add(wv);
+            // 새 브라우저 창은 맨 위에 만들어지므로, 떠 있는 것들을 다시 그 위로 올린다
+            InfoLayer.BringToTop();
+            ListLayer.BringToTop();
             await wv.EnsureCoreWebView2Async(_env);
             _webView = wv;
             await ConfigureCoreAsync(wv.CoreWebView2);
@@ -651,18 +656,15 @@ public partial class MainWindow : Window
     {
         if (on == _isFullScreen) return;
         _isFullScreen = on;
+        _floatInFullScreen = false;
+        UpdateFloatArea();
         if (on)
         {
             _fsPrevState = WindowState;
             _fsPrevStyle = WindowStyle;
             _fsPrevResize = ResizeMode;
             ToolbarBorder.Visibility = Visibility.Collapsed;
-            InfoBar.Visibility = Visibility.Collapsed;
             StatusBarBorder.Visibility = Visibility.Collapsed;
-            PanelSplitter.Visibility = Visibility.Collapsed;
-            PanelNotch.Visibility = Visibility.Collapsed;
-            DownloadPanel.Visibility = Visibility.Collapsed;
-            PanelRow.Height = new GridLength(0);
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
@@ -675,10 +677,17 @@ public partial class MainWindow : Window
             WindowState = _fsPrevState;
             ToolbarBorder.Visibility = Visibility.Visible;
             StatusBarBorder.Visibility = Visibility.Visible;
-            InfoBar.Visibility = _currentInfo != null ? Visibility.Visible : Visibility.Collapsed;
-            SetPanelVisible(AppServices.Settings.DownloadPanelVisible, save: false);
         }
     }
+
+    /// <summary>
+    /// YouTube 화면 위에 떠 있는 것들(목록·알림)을 보일지 정한다. 전체 화면에서는 목록을 불러냈을 때만,
+    /// 최소화한 동안에는 보이지 않는 진행 막대 등을 그리지 않도록 숨긴다.
+    /// </summary>
+    private void UpdateFloatArea()
+        => FloatArea.Visibility = WindowState != WindowState.Minimized && (!_isFullScreen || _floatInFullScreen)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     // ───────────── 저사양: 최소화 시 메모리 절약 ─────────────
 
@@ -686,6 +695,7 @@ public partial class MainWindow : Window
     {
         base.OnStateChanged(e);
         if (WindowState != WindowState.Minimized) _restoreState = WindowState;
+        UpdateFloatArea();
         var core = _webView?.CoreWebView2;
         if (core == null || !AppServices.Settings.SaveMemoryWhenMinimized) return;
         try
@@ -882,35 +892,63 @@ public partial class MainWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
 
-    private void PanelNotch_Click(object sender, RoutedEventArgs e) => SetPanelVisible(DownloadPanel.Visibility != Visibility.Visible);
+    // ───────────── 다운로드 목록(YouTube 화면 위에 떠 있음) ─────────────
+
+    private const double MinPanelHeight = 90;
+
+    private double _resizeStartHeight;
+    private double _resizeStartY;
+
+    private void PanelNotch_Click(object sender, RoutedEventArgs e) => TogglePanel();
+
+    private void TogglePanel()
+    {
+        bool show = !DownloadPanel.IsVisible;
+        SetPanelVisible(show);
+        if (!_isFullScreen) return;
+        _floatInFullScreen = show;
+        UpdateFloatArea();
+    }
 
     private void SetPanelVisible(bool visible, bool save = true)
     {
-        var s = AppServices.Settings;
-        if (visible)
-        {
-            PanelRow.Height = new GridLength(Math.Max(90, s.DownloadPanelHeight));
-            DownloadPanel.Visibility = Visibility.Visible;
-            PanelSplitter.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            if (DownloadPanel.Visibility == Visibility.Visible && PanelRow.ActualHeight >= 90) s.DownloadPanelHeight = PanelRow.ActualHeight;
-            PanelRow.Height = new GridLength(0);
-            DownloadPanel.Visibility = Visibility.Collapsed;
-            PanelSplitter.Visibility = Visibility.Collapsed;
-        }
+        FitPanel();
+        DownloadPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        // 접혔을 때는 노치가 상태 표시줄의 윗선을 덮어 하나로 이어져 보이게 한다
+        ListLayer.Margin = new Thickness(0, 0, 0, visible ? 0 : -1);
         // 펼쳐져 있으면 아래 화살표(접기), 접혀 있으면 위 화살표(펼치기)
-        PanelNotch.Visibility = Visibility.Visible;
         PanelNotchGlyph.Text = visible ? "\uE70D" : "\uE70E";
         PanelNotch.ToolTip = visible ? L.T("다운로드 목록 접기 (Ctrl+J)") : L.T("다운로드 목록 펼치기 (Ctrl+J)");
-        if (save) s.DownloadPanelVisible = visible;
+        if (save) AppServices.Settings.DownloadPanelVisible = visible;
     }
 
-    private void PanelSplitter_DragCompleted(object sender, DragCompletedEventArgs e)
+    /// <summary>저장된 높이로 맞춘다. 창이 작으면 목록 위로 YouTube 화면(과 알림)이 보일 만큼 줄인다.</summary>
+    private void FitPanel() => SetPanelHeight(AppServices.Settings.DownloadPanelHeight);
+
+    private void SetPanelHeight(double height)
     {
-        if (PanelRow.ActualHeight >= 90) AppServices.Settings.DownloadPanelHeight = PanelRow.ActualHeight;
+        double above = PanelNotch.Height + (InfoLayer.IsVisible ? InfoLayer.ActualHeight + InfoLayer.Margin.Bottom + 8 : 48);
+        double max = BrowserHost.ActualHeight - DownloadPanel.Margin.Bottom - above;
+        DownloadPanel.Height = Math.Round(Math.Clamp(height, MinPanelHeight, Math.Max(MinPanelHeight, max)));
     }
+
+    /// <summary>창 크기가 바뀌거나 알림이 뜨고 사라질 때.</summary>
+    private void Float_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged && !PanelResizer.IsDragging) FitPanel();
+    }
+
+    private void PanelResizer_DragStarted(object sender, DragStartedEventArgs e)
+    {
+        _resizeStartHeight = DownloadPanel.ActualHeight;
+        _resizeStartY = Mouse.GetPosition(BrowserHost).Y;
+    }
+
+    private void PanelResizer_DragDelta(object sender, DragDeltaEventArgs e)
+        => SetPanelHeight(_resizeStartHeight + _resizeStartY - Mouse.GetPosition(BrowserHost).Y);
+
+    private void PanelResizer_DragCompleted(object sender, DragCompletedEventArgs e)
+        => AppServices.Settings.DownloadPanelHeight = DownloadPanel.Height;
 
     // ───────────── 키보드 ─────────────
 
@@ -925,7 +963,7 @@ public partial class MainWindow : Window
         else if (mods == ModifierKeys.Control && key == Key.D)
             Download_Click(null, null);
         else if (mods == ModifierKeys.Control && key == Key.J)
-            SetPanelVisible(DownloadPanel.Visibility != Visibility.Visible);
+            TogglePanel();
         else if ((mods == ModifierKeys.None && key == Key.F5) || (mods == ModifierKeys.Control && key == Key.R))
             Reload();
         else if ((mods == ModifierKeys.Alt && key == Key.Left) || key == Key.BrowserBack)
@@ -1030,7 +1068,9 @@ public partial class MainWindow : Window
             SetPanelVisible(true);
             SetStatus(dlg.Requests.Count == 1
                 ? L.F("다운로드 목록에 추가했습니다: {0}", dlg.Requests[0].Title)
-                : L.F("{0}개 영상을 다운로드 목록에 추가했습니다.", dlg.Requests.Count));
+                : dlg.Requests[0].Options.IsClip
+                    ? L.F("구간 {0}개를 다운로드 목록에 추가했습니다.", dlg.Requests.Count)
+                    : L.F("{0}개 영상을 다운로드 목록에 추가했습니다.", dlg.Requests.Count));
         }
         catch (Exception ex)
         {
@@ -1602,7 +1642,7 @@ public partial class MainWindow : Window
         InfoBarAction1.Visibility = m.Action1 != null ? Visibility.Visible : Visibility.Collapsed;
         InfoBarAction2.Content = m.Action2;
         InfoBarAction2.Visibility = m.Action2 != null ? Visibility.Visible : Visibility.Collapsed;
-        if (!_isFullScreen) InfoBar.Visibility = Visibility.Visible;
+        InfoLayer.Visibility = Visibility.Visible;
         if (m.AutoHide is { } t)
         {
             _infoTimer.Interval = t;
@@ -1614,7 +1654,7 @@ public partial class MainWindow : Window
     {
         _infoTimer.Stop();
         _currentInfo = null;
-        InfoBar.Visibility = Visibility.Collapsed;
+        InfoLayer.Visibility = Visibility.Collapsed;
         if (_infoQueue.Count > 0)
         {
             var next = _infoQueue[0];
@@ -1700,7 +1740,6 @@ public partial class MainWindow : Window
         }
         s.WindowMaximized = WindowState == WindowState.Maximized
                             || (WindowState == WindowState.Minimized && _restoreState == WindowState.Maximized);
-        if (DownloadPanel.Visibility == Visibility.Visible && PanelRow.ActualHeight >= 90) s.DownloadPanelHeight = PanelRow.ActualHeight;
     }
 
     protected override async void OnClosing(CancelEventArgs e)

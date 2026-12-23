@@ -9,10 +9,12 @@ No copying links into some other website, no extra steps.
 
 It's built to stay light. An old laptop or a basic office PC (4 cores, 8 GB of RAM) should handle it without trouble.
 
-![Downloading "Me at the zoo" with Video Downloader](docs/images/demo.gif)
+![Picking two ranges of "Me at the zoo" and downloading them with Video Downloader](docs/images/demo.gif)
 
 - Save as video (MP4), MP3 or M4A, at anything from the best available quality down to 360p.
-- Grab just part of a video, or a whole playlist at once.
+- Save just the parts you need. You can mark several ranges in one video and download them in one go.
+- Download a whole playlist at once.
+- The download list floats over YouTube, so opening it doesn't shrink what you're watching.
 - Subtitles, the thumbnail, and details like title and channel are written into the file.
 - Available in English, Español, 한국어, 中文, 日本語, Русский, Deutsch and Français.
 
@@ -42,7 +44,7 @@ The built-in YouTube view runs on Microsoft Edge WebView2, which ships with Wind
 
 1. Find a video in the built-in YouTube. You can also type a search into the address bar at the top, paste a YouTube link (videos, Shorts, playlists, youtu.be), or drag a link onto the window.
 2. On the video page, click **Download** in the top right (Ctrl+D).
-3. Pick a format and quality, click **Download**, and watch the progress in the list at the bottom. When it's done, the ▶ button opens the file.
+3. Pick a format and quality and click **Download**. The list opens at the bottom and shows the progress. When it's done, the ▶ button opens the file.
 
 <img src="docs/images/download-dialog.png" width="640" alt="Download dialog">
 
@@ -50,7 +52,7 @@ In the download dialog you can choose:
 
 - **Format**: video (MP4), MP3 (128–320 kbps) or M4A. M4A saves YouTube's audio as-is, without re-encoding, so there's no quality loss.
 - **Quality**: H.264 by default, which plays on pretty much every TV and phone. You can switch to VP9 in Settings for smaller files.
-- **Range**: type a start and end time, or drag the handles on the slider, to save only part of a video. Nothing is re-encoded, so it's quick.
+- **Range**: type a start and end time, or drag the handles on the slider, to save only part of a video. Want more than one part? Click **+ Add range** or drag across an empty stretch of the slider, up to eight ranges per video. Each range has its own color, and right-clicking one removes it. Every range is saved as a separate file, named like `Title (0.03-0.08).mp4`. Nothing is re-encoded, so it's quick.
 - **Subtitles**: if the video has them, they go into the file. By default you get your display language plus English; you can change that in Settings.
 - **Audio language**: for videos with several dubbed tracks, pick the one you want.
 
@@ -58,7 +60,9 @@ Click Download on a playlist page and you can take the whole thing or pick the v
 If you close the app mid-download, it picks up where it left off next time.
 Download the same video twice and the first file is left alone; the new one is saved as `Title (2).mp4`.
 
-Copy a YouTube link somewhere else and switch back to the app, and a **Download now** button shows up at the top. You can turn that off in Settings.
+To fold the download list away or bring it back, click the small tab above it or press Ctrl+J. Drag the list's top edge to change its height.
+
+Copy a YouTube link somewhere else and switch back to the app, and a **Download now** button pops up near the bottom. You can turn that off in Settings.
 
 The display language follows Windows at first. Change it under **Settings → General → Display language**; the built-in YouTube switches along with it.
 

@@ -1,10 +1,11 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace YTDownloader.Core;
 
 /// <summary>영상 제목을 Windows에서 안전한 파일 이름으로 바꾼다.</summary>
-public static class FileNameSanitizer
+public static partial class FileNameSanitizer
 {
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -51,13 +52,28 @@ public static class FileNameSanitizer
 
         var text = CollapseWhitespace(sb.ToString()).Trim().TrimEnd('.', ' ');
         if (text.Length == 0) text = fallback;
-        text = TruncateTextElements(text, maxLength).TrimEnd('.', ' ');
+        text = Shorten(text, maxLength);
         if (text.Length == 0) text = fallback;
 
         var stem = text.Split('.')[0].TrimEnd();
         if (Reserved.Contains(stem)) text = "_" + text;
         return text;
     }
+
+    /// <summary>
+    /// 길면 뒤를 자른다. 끝에 구간 표시(<see cref="TimeCode.FileSuffix"/>)가 있으면 그 앞을 잘라 표시는 남긴다:
+    /// 한 영상에서 받은 여러 구간을 이름으로 구별할 수 있게.
+    /// </summary>
+    private static string Shorten(string s, int maxLength)
+    {
+        if (s.Length <= maxLength) return s;
+        var suffix = RangeSuffixRegex().Match(s).Value;
+        if (maxLength - suffix.Length < 8) suffix = ""; // 제목이 거의 남지 않으면 제목이 먼저
+        return TruncateTextElements(s[..^suffix.Length], maxLength - suffix.Length).TrimEnd('.', ' ') + suffix;
+    }
+
+    [GeneratedRegex(@" \(\d+(\.\d\d){1,2}-\d+(\.\d\d){1,2}\)$")]
+    private static partial Regex RangeSuffixRegex();
 
     /// <summary>글자(서로게이트 쌍, 결합 문자, 이모지 시퀀스)를 쪼개지 않고 자른다.</summary>
     public static string TruncateTextElements(string s, int maxChars)

@@ -64,6 +64,23 @@ public class FileNameSanitizerTests
         Assert.Equal(150, result.Length);
     }
 
+    [Theory]
+    [InlineData(5, 12, 19)]
+    [InlineData(65, 4000, 7200)]
+    [InlineData(0, 360000, 360000)]
+    public void Shortening_keeps_the_range_at_the_end(double start, double end, double duration)
+    {
+        var suffix = TimeCode.FileSuffix(start, end, duration);
+        var result = FileNameSanitizer.Sanitize(new string('가', 500) + suffix, maxLength: 60);
+        Assert.Equal(new string('가', 60 - suffix.Length) + suffix, result);
+    }
+
+    [Theory]
+    [InlineData("가나다라마바사아자차카타파하 (1.00-3.00)", "가나다라마바사아자차카타파하 (")] // 제목이 거의 남지 않게 되면 표시를 버린다
+    [InlineData("가나다라마바사아자차카타파하 (live 1.00)", "가나다라마바사아자차카타파하 (")] // 구간 표시가 아님
+    public void Shortening_prefers_the_title_when_room_is_short(string name, string expected)
+        => Assert.Equal(expected, FileNameSanitizer.Sanitize(name, maxLength: 16));
+
     [Fact]
     public void Unique_path_adds_number_when_taken()
     {

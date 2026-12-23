@@ -498,6 +498,11 @@ internal static class Strings
         ["끝 시각"] = "End time",
         ["전체"] = "Full",
         ["시작과 끝 시각을 확인하세요."] = "Check the start and end times.",
+        ["+ 구간 추가"] = "+ Add range",
+        ["구간 {0}개 다운로드"] = "Download {0} ranges",
+        ["구간 {0}개를 다운로드 목록에 추가했습니다."] = "Added {0} ranges to downloads.",
+        ["다른 구간과 겹칩니다."] = "This overlaps another range.",
+        ["{0} (오른쪽 클릭: 삭제)"] = "{0} (right-click to delete)",
         ["다운로드|목록"] = "Downloads",
     };
 

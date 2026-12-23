@@ -89,13 +89,13 @@ public partial class DownloadDialog : Window
     private long? _freeSpace;
     private string? _freeSpaceFolder;
     private bool _populating;
-    private double _clipDuration;
-    private double _clipStart;
-    private double _clipEnd;
-    private bool _clipInvalid;
+    private ClipRanges? _ranges;
+    private (ClipRange Range, double Start, double End) _shownRange;
+    private TextBox? _editedClipBox;
+    private string? _clipProblem;
     private bool _clipSync;
-    private string _baseFileName = "";
-    private string? _autoFileName;
+    private string _nameStem = "";
+    private string _nameSuffix = "";
     private bool _busy;
     private bool _closed;
 
@@ -317,8 +317,8 @@ public partial class DownloadDialog : Window
             AutoSubsCheck.IsChecked = s.IncludeAutoSubtitles && v.AutoCaptionLanguages.Count > 0;
             SubsHint.Text = BuildSubsHint(v, manual, s);
 
-            _baseFileName = v.Title;
-            _autoFileName = v.Title;
+            _nameStem = v.Title;
+            _nameSuffix = "";
             FileNameBox.Text = v.Title;
             InitClip(v.Duration);
         }
@@ -392,56 +392,91 @@ public partial class DownloadDialog : Window
 
     // ───────────── 구간 ─────────────
 
-    private bool ClipAvailable => _mode == Mode.Video && _clipDuration >= 2;
-    private bool IsClip => ClipAvailable && (_clipStart > 0 || _clipEnd < _clipDuration);
+    private bool ClipAvailable => _mode == Mode.Video && _ranges != null;
 
-    /// <summary>구간이면 전체 예상 크기를 길이 비율로 줄인다.</summary>
-    private long? ClipEstimate(long? full)
-        => full is > 0 && IsClip ? (long)(full.Value * ((_clipEnd - _clipStart) / _clipDuration)) : full;
+    private bool SeveralRanges => _ranges?.Items.Count > 1;
+
+    /// <summary>고른 구간들만 받을 때의 예상 크기.</summary>
+    private long? ClipEstimate(long? full) => _ranges == null ? full : _ranges.Share(full, _ranges.TotalLength);
 
     private void InitClip(double? duration)
     {
-        _clipDuration = duration is { } d && double.IsFinite(d) && d >= 2 ? d : 0;
-        _clipStart = 0;
-        _clipEnd = _clipDuration;
-        _clipInvalid = false;
-        if (_clipDuration > 0) ClipBar.SetRange(_clipDuration, 0, _clipDuration);
+        _ranges = duration is { } d && double.IsFinite(d) && d >= ClipRanges.MinLength * 2 ? new ClipRanges(d) : null;
+        ClipBar.Ranges = _ranges;
+        _clipProblem = null;
+        if (_ranges == null) return;
         SyncClipBoxes();
         UpdateClipUi();
     }
 
-    private string ClipText(double seconds)
-        => TimeCode.Format(seconds >= _clipDuration ? Math.Round(_clipDuration) : seconds, _clipDuration);
-
+    /// <summary>고른 구간의 시각을 칸에 보여 준다(칸에 있던 잘못된 값은 버린다).</summary>
     private void SyncClipBoxes()
     {
+        var active = _ranges!.Active;
         _clipSync = true;
         try
         {
-            ClipStartBox.Text = ClipText(_clipStart);
-            ClipEndBox.Text = ClipText(_clipEnd);
+            ClipStartBox.Text = _ranges.TimeText(active.Start);
+            ClipEndBox.Text = _ranges.TimeText(active.End);
         }
         finally
         {
             _clipSync = false;
         }
+        _shownRange = (active, active.Start, active.End);
+        _clipProblem = null;
         MarkClipBox(ClipStartBox, false);
         MarkClipBox(ClipEndBox, false);
     }
 
+    /// <summary>
+    /// 칸에 입력한 시각을 고른 구간에 넣는다. 넣을 수 없으면 방금 고친 칸에 표시하고 구간은 입력하기 전으로 둔다
+    /// ("9:00"을 치는 동안의 "9"가 남지 않게).
+    /// </summary>
+    private void ReadClipBoxes()
+    {
+        var active = _ranges!.Active;
+        bool startOk = TimeCode.TryParse(ClipStartBox.Text, out var start) && start < _ranges.Duration;
+        bool endOk = TimeCode.TryParse(ClipEndBox.Text, out var end);
+        _clipProblem = startOk && endOk ? null : L.T("시작과 끝 시각을 확인하세요.");
+        if (_clipProblem == null && !_ranges.TrySet(active, start, end, out bool overlaps))
+        {
+            _clipProblem = overlaps ? L.T("다른 구간과 겹칩니다.") : L.T("시작과 끝 시각을 확인하세요.");
+            if (_editedClipBox == ClipStartBox) startOk = false;
+            else endOk = false;
+        }
+        if (_clipProblem != null) _ranges.TrySet(active, _shownRange.Start, _shownRange.End, out _);
+        MarkClipBox(ClipStartBox, !startOk);
+        MarkClipBox(ClipEndBox, !endOk);
+    }
+
     private void UpdateClipUi()
     {
-        bool clip = IsClip && !_clipInvalid;
-        ClipLengthText.Text = clip ? Fmt.Duration(_clipEnd - _clipStart) : "";
-        ClipResetButton.Visibility = IsClip || _clipInvalid ? Visibility.Visible : Visibility.Collapsed;
+        var active = _ranges!.Active;
+        bool whole = _ranges.IsWhole;
+        ClipColorDot.Visibility = SeveralRanges ? Visibility.Visible : Visibility.Collapsed;
+        ClipColorDot.Fill = RangeBar.BrushOf(active);
+        ClipLengthText.Text = whole || _clipProblem != null ? "" : Fmt.Duration(active.Length);
+        ClipResetButton.Visibility = whole && _clipProblem == null ? Visibility.Collapsed : Visibility.Visible;
+        ClipAddButton.IsEnabled = _ranges.CanAdd;
+        UpdateFileName(whole || SeveralRanges ? "" : _ranges.FileSuffix(active));
+    }
 
-        // 파일 이름을 직접 고치지 않았으면 구간 표시를 붙여 둔다
-        if (!_clipInvalid && FileNameBox.Text == _autoFileName)
+    /// <summary>
+    /// 파일 이름 끝의 구간 표시를 지금 구간에 맞춘다(구간이 여럿이면 파일마다 따로 붙으므로 뗀다).
+    /// 직접 고친 이름은 구간 표시가 그대로 남아 있을 때만 그 부분을 바꾼다.
+    /// </summary>
+    private void UpdateFileName(string suffix)
+    {
+        var text = FileNameBox.Text;
+        if (text != _nameStem + _nameSuffix)
         {
-            var name = IsClip ? _baseFileName + TimeCode.FileSuffix(_clipStart, Math.Min(_clipEnd, Math.Round(_clipDuration)), _clipDuration) : _baseFileName;
-            _autoFileName = name;
-            FileNameBox.Text = name;
+            if (_nameSuffix.Length == 0 || !text.EndsWith(_nameSuffix, StringComparison.Ordinal)) return;
+            _nameStem = text[..^_nameSuffix.Length];
         }
+        if (suffix == _nameSuffix) return;
+        _nameSuffix = suffix;
+        FileNameBox.Text = _nameStem + suffix;
     }
 
     private void MarkClipBox(TextBox box, bool invalid)
@@ -450,56 +485,56 @@ public partial class DownloadDialog : Window
         else box.ClearValue(ForegroundProperty);
     }
 
-    private void ClipBar_RangeChanged(object? sender, EventArgs e)
+    private void ClipBar_Changed(object? sender, EventArgs e)
     {
         if (!ClipAvailable) return;
-        _clipStart = ClipBar.Start;
-        _clipEnd = ClipBar.End;
-        _clipInvalid = false;
-        SyncClipBoxes();
-        UpdateClipUi();
-        UpdateSummary();
+        // 고치던 구간이 그대로면 입력하던 값을 버리지 않고 다시 본다(겹치던 구간을 지웠을 때)
+        var active = _ranges!.Active;
+        if (_clipProblem != null && _shownRange == (active, active.Start, active.End)) ApplyClipBoxes();
+        else ShowRanges();
     }
 
     private void ClipBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_clipSync || _populating || !ClipAvailable) return;
-        bool startOk = TimeCode.TryParse(ClipStartBox.Text, out var start) && start < _clipDuration;
-        bool endOk = TimeCode.TryParse(ClipEndBox.Text, out var end);
-        if (endOk && end >= Math.Floor(_clipDuration)) end = _clipDuration;
-        if (startOk && endOk && end - start < 1)
-        {
-            // 순서가 뒤바뀌었거나 너무 짧음: 방금 고친 칸을 표시
-            if (sender == ClipStartBox) startOk = false; else endOk = false;
-        }
-        MarkClipBox(ClipStartBox, !startOk);
-        MarkClipBox(ClipEndBox, !endOk);
-        _clipInvalid = !(startOk && endOk);
-        if (!_clipInvalid)
-        {
-            _clipStart = start;
-            _clipEnd = end;
-            ClipBar.SetRange(_clipDuration, start, end);
-        }
+        _editedClipBox = (TextBox)sender;
+        ApplyClipBoxes();
+    }
+
+    private void ApplyClipBoxes()
+    {
+        ReadClipBoxes();
+        ClipBar.Refresh();
+        UpdateClipUi();
+        UpdateSummary();
+    }
+
+    /// <summary>구간들이 바뀐 뒤 칸과 요약을 맞춘다.</summary>
+    private void ShowRanges()
+    {
+        SyncClipBoxes();
         UpdateClipUi();
         UpdateSummary();
     }
 
     private void ClipBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        if (!_clipInvalid && ClipAvailable) SyncClipBoxes();
+        if (_clipProblem == null && ClipAvailable) SyncClipBoxes();
+    }
+
+    private void ClipAdd_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ClipAvailable || _ranges!.Add() == null) return;
+        ClipBar.Refresh();
+        ShowRanges();
     }
 
     private void ClipReset_Click(object sender, RoutedEventArgs e)
     {
         if (!ClipAvailable) return;
-        _clipStart = 0;
-        _clipEnd = _clipDuration;
-        _clipInvalid = false;
-        ClipBar.SetRange(_clipDuration, 0, _clipDuration);
-        SyncClipBoxes();
-        UpdateClipUi();
-        UpdateSummary();
+        _ranges!.Reset();
+        ClipBar.Refresh();
+        ShowRanges();
     }
 
     // ───────────── 재생목록 ─────────────
@@ -883,9 +918,12 @@ public partial class DownloadDialog : Window
         {
             var plan = BuildVideoPlan();
             estimate = ClipEstimate(plan.EstimatedSize);
-            sb.Append(plan.QualityLabel).Append(L.T(" · 예상 크기 ")).Append(estimate is > 0 ? L.T("약 ") + Fmt.Bytes(estimate) : L.T("알 수 없음"));
+            sb.Append(plan.QualityLabel);
+            if (SeveralRanges) sb.Append(L.T(" · 총 길이 ")).Append(Fmt.Duration(_ranges!.TotalLength));
+            sb.Append(L.T(" · 예상 크기 ")).Append(estimate is > 0 ? L.T("약 ") + Fmt.Bytes(estimate) : L.T("알 수 없음"));
             BitrateHint.Text = SelectedKind == MediaKind.Mp3 ? SourceAudioHint() : "";
-            DownloadButton.IsEnabled = !_clipInvalid;
+            DownloadButton.IsEnabled = _clipProblem == null;
+            DownloadButtonText.Text = SeveralRanges ? L.F("구간 {0}개 다운로드", _ranges!.Items.Count) : L.T("다운로드");
         }
         else
         {
@@ -907,8 +945,8 @@ public partial class DownloadDialog : Window
         SummaryText.Text = sb.ToString();
 
         string? warn = null;
-        if (_mode == Mode.Video && _clipInvalid)
-            warn = L.T("시작과 끝 시각을 확인하세요.");
+        if (_mode == Mode.Video && _clipProblem != null)
+            warn = _clipProblem;
         else if (estimate is > 0 && free is { } fr && fr < RequiredSpace(estimate.Value))
             warn = L.F("저장 공간이 부족합니다. 받는 동안 임시 파일을 포함해 약 {0}가 필요합니다. 다른 폴더를 선택하거나 공간을 확보하세요.", Fmt.Bytes(RequiredSpace(estimate.Value)));
         else if (free is < 1024L * 1024 * 1024)
@@ -1082,13 +1120,7 @@ public partial class DownloadDialog : Window
         var v = result.Video!;
         var kind = SelectedKind;
         var plan = BuildVideoPlan();
-        if (_clipInvalid) return null;
-        var options = CreateOptions(plan);
-        if (IsClip)
-        {
-            options.ClipStart = _clipStart > 0 ? _clipStart : null;
-            options.ClipEnd = _clipEnd < _clipDuration ? _clipEnd : null;
-        }
+        if (_clipProblem != null) return null;
         var estimate = ClipEstimate(plan.EstimatedSize);
 
         if (estimate is > 0 && FreeSpace(folder) is { } free && free < RequiredSpace(estimate.Value))
@@ -1099,43 +1131,52 @@ public partial class DownloadDialog : Window
             return null;
         }
 
-        var dm = AppServices.Downloads;
-        if (dm.FindPending(v.Id, kind, options) is { } pending)
-        {
-            if (!ErrorDialog.Confirm(this, L.T("이미 받고 있는 영상입니다"),
-                    L.F("\"{0}\"을(를) 같은 형식({1})으로 받는 중입니다.\n한 번 더 받을까요?", pending.Title, pending.KindLabel), L.T("한 번 더 받기")))
-                return null;
-        }
-        else if (dm.Items.FirstOrDefault(i => i.IsCompleted && i.Kind == kind && i.Record.VideoId == v.Id
-                                               && i.Record.Options.SameClip(options)
-                                               && i.FilePath != null && File.Exists(i.FilePath)) is { } done)
-        {
-            if (!ErrorDialog.Confirm(this, L.T("이미 받은 영상입니다"),
-                    L.F("같은 형식({0})으로 이미 받은 파일이 있습니다.\n{1}\n\n다시 받을까요? (기존 파일은 그대로 두고 새 이름으로 저장합니다)", done.KindLabel, done.FilePath), L.T("다시 받기")))
-                return null;
-        }
-
         var title = FileNameBox.Text.Trim();
         if (title.Length == 0) title = v.Title;
+        var options = CreateOptions(plan);
+        // 구간마다 따로 받아 파일 하나씩으로 저장한다
+        var files = _ranges == null
+            ? new[] { (Title: title, Options: options, Size: estimate) }
+            : _ranges.Items.Select(r => (
+                Title: SeveralRanges ? title + _ranges.FileSuffix(r) : title,
+                Options: _ranges.Apply(options, r),
+                Size: _ranges.Share(plan.EstimatedSize, r.Length))).ToArray();
+        if (!ConfirmDuplicate(v.Id, kind, files.Select(f => f.Options))) return null;
+
         var url = v.IsYouTube && YouTubeUrl.IsVideoId(v.Id) ? $"https://www.youtube.com/watch?v={v.Id}" : v.WebpageUrl ?? _url;
-        return new List<DownloadRequest>
+        return files.Select(f => new DownloadRequest
         {
-            new()
-            {
-                Url = url,
-                VideoId = v.Id,
-                Title = title,
-                Channel = v.Channel,
-                Duration = v.Duration,
-                ThumbnailUrl = v.DisplayThumbnailUrl,
-                Options = options,
-                Parts = plan.Parts,
-                EstimatedSize = estimate,
-                TargetFolder = folder,
-                InfoJsonPath = result.InfoJsonPath,
-                InfoFetchedUtc = result.InfoJsonPath != null ? result.FetchedUtc : null,
-            },
-        };
+            Url = url,
+            VideoId = v.Id,
+            Title = f.Title,
+            Channel = v.Channel,
+            Duration = v.Duration,
+            ThumbnailUrl = v.DisplayThumbnailUrl,
+            Options = f.Options,
+            Parts = plan.Parts,
+            EstimatedSize = f.Size,
+            TargetFolder = folder,
+            InfoJsonPath = result.InfoJsonPath,
+            InfoFetchedUtc = result.InfoJsonPath != null ? result.FetchedUtc : null,
+        }).ToList();
+    }
+
+    /// <summary>같은 것을 받는 중이거나 이미 받았으면 그래도 받을지 묻는다. 구간이 여럿이어도 한 번만 묻는다.</summary>
+    private bool ConfirmDuplicate(string videoId, MediaKind kind, IEnumerable<DownloadOptions> files)
+    {
+        var dm = AppServices.Downloads;
+        foreach (var options in files)
+        {
+            if (dm.FindPending(videoId, kind, options) is { } pending)
+                return ErrorDialog.Confirm(this, L.T("이미 받고 있는 영상입니다"),
+                    L.F("\"{0}\"을(를) 같은 형식({1})으로 받는 중입니다.\n한 번 더 받을까요?", pending.Title, pending.KindLabel), L.T("한 번 더 받기"));
+            if (dm.Items.FirstOrDefault(i => i.IsCompleted && i.Kind == kind && i.Record.VideoId == videoId
+                                             && i.Record.Options.SameClip(options)
+                                             && i.FilePath != null && File.Exists(i.FilePath)) is { } done)
+                return ErrorDialog.Confirm(this, L.T("이미 받은 영상입니다"),
+                    L.F("같은 형식({0})으로 이미 받은 파일이 있습니다.\n{1}\n\n다시 받을까요? (기존 파일은 그대로 두고 새 이름으로 저장합니다)", done.KindLabel, done.FilePath), L.T("다시 받기"));
+        }
+        return true;
     }
 
     private List<DownloadRequest>? BuildPlaylistRequests(string folder)

@@ -745,11 +745,9 @@ public sealed partial class DownloadManager : IDisposable
     private static async Task<string> MoveToTargetAsync(string source, Job job, CancellationToken ct)
     {
         var ext = Path.GetExtension(source);
-        var baseName = FileNameSanitizer.Sanitize(job.Title, 150, job.VideoId ?? "video");
         // 긴 경로(260자) 제한을 넘지 않게 이름 길이 조절
         int budget = 250 - job.TargetFolder.Length - ext.Length - 1 - 8;
-        if (budget < baseName.Length)
-            baseName = FileNameSanitizer.TruncateTextElements(baseName, Math.Max(16, budget)).TrimEnd(' ', '.');
+        var baseName = FileNameSanitizer.Sanitize(job.Title, Math.Clamp(budget, 16, 150), job.VideoId ?? "video");
 
         for (int attempt = 1; ; attempt++)
         {

@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Height="26" Focusable="False">
     <UserControl.Resources>
-        <Style x:Key="RangeThumb" TargetType="Thumb">
+        <!-- 손잡이: 글자색이 구간의 색 -->
+        <Style x:Key="RangeHandle" TargetType="Thumb">
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
             <Setter Property="Focusable" Value="True" />
@@ -14,14 +15,14 @@
                     <ControlTemplate TargetType="Thumb">
                         <Grid Background="Transparent">
                             <Ellipse x:Name="Ring" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Visibility="Hidden" />
-                            <Ellipse x:Name="Dot" Width="12" Height="12" Fill="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <Ellipse x:Name="Dot" Width="12" Height="12" Fill="{TemplateBinding Foreground}" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Dot" Property="Width" Value="14" />
                                 <Setter TargetName="Dot" Property="Height" Value="14" />
                             </Trigger>
-                            <Trigger Property="IsDragging" Value="True">
+                            <Trigger Property="Tag" Value="drag">
                                 <Setter TargetName="Dot" Property="Width" Value="14" />
                                 <Setter TargetName="Dot" Property="Height" Value="14" />
                             </Trigger>
@@ -35,14 +36,13 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Background="Transparent" Cursor="Hand" MouseLeftButtonDown="Track_MouseLeftButtonDown">
-        <Canvas x:Name="Layer" Margin="9,0" SizeChanged="Layer_SizeChanged">
+    <!-- 구간마다 색 막대 하나와 손잡이 둘을 코드에서 Layer에 넣는다. 마우스는 여기서 한꺼번에 받는다. -->
+    <Grid x:Name="Root" Background="Transparent"
+          PreviewMouseLeftButtonDown="Root_PreviewMouseLeftButtonDown" MouseLeftButtonUp="Root_MouseLeftButtonUp"
+          MouseRightButtonDown="Root_MouseRightButtonDown" MouseRightButtonUp="Root_MouseRightButtonUp"
+          MouseMove="Root_MouseMove" MouseLeave="Root_MouseLeave" LostMouseCapture="Root_LostMouseCapture">
+        <Canvas x:Name="Layer" Margin="9,0" SizeChanged="Layer_SizeChanged" KeyboardNavigation.TabNavigation="Local">
             <Border x:Name="Track" Height="4" CornerRadius="2" Background="#4A4944" />
-            <Border x:Name="Fill" Height="4" CornerRadius="2" Background="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Thumb x:Name="StartThumb" Style="{StaticResource RangeThumb}"
-                   DragDelta="Thumb_DragDelta" KeyDown="Thumb_KeyDown" />
-            <Thumb x:Name="EndThumb" Style="{StaticResource RangeThumb}"
-                   DragDelta="Thumb_DragDelta" KeyDown="Thumb_KeyDown" />
         </Canvas>
     </Grid>
 </UserControl>

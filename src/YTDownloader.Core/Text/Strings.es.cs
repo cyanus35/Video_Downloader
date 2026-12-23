@@ -498,6 +498,11 @@ internal static class StringsEs
         ["끝 시각"] = "Fin",
         ["전체"] = "Video completo",
         ["시작과 끝 시각을 확인하세요."] = "Comprueba la hora de inicio y la de fin.",
+        ["+ 구간 추가"] = "+ Añadir fragmento",
+        ["구간 {0}개 다운로드"] = "Descargar {0} fragmentos",
+        ["구간 {0}개를 다운로드 목록에 추가했습니다."] = "Fragmentos añadidos a las descargas: {0}.",
+        ["다른 구간과 겹칩니다."] = "Se superpone con otro fragmento.",
+        ["{0} (오른쪽 클릭: 삭제)"] = "{0} (clic derecho para eliminar)",
         ["다운로드|목록"] = "Descargas",
     };
 }

@@ -109,17 +109,73 @@ public class RealDownloadTests
             Assert.Equal(100, finished.Progress);
             Assert.Contains("0:05~0:12", finished.FormatLabel);
 
-            var ffprobe = Path.Combine(tools.FfmpegDir!, "ffprobe.exe");
-            var (code, output) = await ProcessRunner.RunSimpleAsync(ffprobe,
-                new[] { "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "csv=p=0", path }, TimeSpan.FromSeconds(30));
-            Assert.Equal(0, code);
-            Assert.Contains("video", output);
-            Assert.Contains("audio", output);
-            var duration = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(l => double.TryParse(l, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : (double?)null)
-                .Last(d => d != null)!.Value;
-            Assert.InRange(duration, 6, 8.5); // 19초 영상 중 7초만
+            Assert.InRange(await ProbeDurationAsync(tools, path), 6, 8.5); // 19초 영상 중 7초만
         }
+    }
+
+    /// <summary>한 영상의 구간 둘을 다운로드 창과 같은 방법으로: 정보 파일 하나를 같이 쓰며 동시에 받아 따로 저장한다.</summary>
+    [Fact]
+    public async Task Downloads_several_ranges_of_one_video_at_the_same_time()
+    {
+        using var dir = new TestData.TempDir();
+        var tools = await FindToolsAsync(dir.Path);
+        if (tools == null) return;
+
+        const string url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+        var settings = new AppSettings();
+        settings.Normalize();
+        var info = await new VideoInfoService(tools, () => settings, Path.Combine(dir.Path, "info"), Path.Combine(dir.Path, "temp"))
+            .FetchAsync(url, CancellationToken.None).WaitAsync(TimeSpan.FromMinutes(2));
+        Assert.True(File.Exists(info.InfoJsonPath));
+
+        var ranges = new ClipRanges(info.Video!.Duration!.Value);
+        Assert.True(ranges.TrySet(ranges.Active, 2, 6, out _));
+        Assert.NotNull(ranges.Draw(9, 17));
+        var options = new DownloadOptions { Kind = MediaKind.Video, FormatSpec = "160+139/wv*+wa/w", QualityLabel = "144p", EmbedThumbnail = true, EmbedMetadata = true };
+
+        var target = Path.Combine(dir.Path, "구간들");
+        var (manager, _) = CreateManager(tools, dir.Path, maxConcurrent: 2);
+        using (manager)
+        {
+            int left = 2;
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            manager.ItemCompleted += _ => { if (Interlocked.Decrement(ref left) == 0) done.TrySetResult(); };
+            manager.ItemFailed += i => done.TrySetException(new Exception($"{i.Title}: {i.ErrorMessage}\n{i.ErrorDetail}"));
+            var items = ranges.Items.Select(r => manager.Enqueue(new DownloadRequest
+            {
+                Url = url,
+                VideoId = "jNQXAC9IVRw",
+                Title = "zoo" + ranges.FileSuffix(r),
+                Duration = ranges.Duration,
+                TargetFolder = target,
+                Options = ranges.Apply(options, r),
+                EstimatedSize = ranges.Share(320_000, r.Length),
+                InfoJsonPath = info.InfoJsonPath,
+                InfoFetchedUtc = info.FetchedUtc,
+            })).ToList();
+            Assert.All(items, i => Assert.Equal(DownloadStatus.Running, i.Status)); // 둘이 함께 받는다
+
+            await done.Task.WaitAsync(TimeSpan.FromMinutes(4));
+            await manager.ShutdownAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(new[] { "zoo (0.02-0.06).mp4", "zoo (0.09-0.17).mp4" }, items.Select(i => Path.GetFileName(i.FilePath)));
+            Assert.Equal(items.Select(i => i.FilePath), Directory.GetFiles(target).Order());
+            Assert.InRange(await ProbeDurationAsync(tools, items[0].FilePath!), 3, 5.5); // 4초
+            Assert.InRange(await ProbeDurationAsync(tools, items[1].FilePath!), 7, 9.5); // 8초
+            Assert.True(File.Exists(info.InfoJsonPath));
+        }
+    }
+
+    /// <summary>파일에 영상과 소리가 다 있는지 확인하고 길이(초)를 읽는다.</summary>
+    private static async Task<double> ProbeDurationAsync(ToolManager tools, string path)
+    {
+        var (code, output) = await ProcessRunner.RunSimpleAsync(Path.Combine(tools.FfmpegDir!, "ffprobe.exe"),
+            new[] { "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "csv=p=0", path }, TimeSpan.FromSeconds(30));
+        Assert.Equal(0, code);
+        Assert.Contains("video", output);
+        Assert.Contains("audio", output);
+        return output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => double.TryParse(l, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : (double?)null)
+            .Last(d => d != null)!.Value;
     }
 
     [Fact]
@@ -184,9 +240,9 @@ public class RealDownloadTests
         }
     }
 
-    private static (DownloadManager Manager, TaskCompletionSource<DownloadItem> Done) CreateManager(ToolManager tools, string root)
+    private static (DownloadManager Manager, TaskCompletionSource<DownloadItem> Done) CreateManager(ToolManager tools, string root, int maxConcurrent = 1)
     {
-        var settings = new AppSettings { DownloadFolder = root, MaxConcurrentDownloads = 1, LowPriorityDownloads = false };
+        var settings = new AppSettings { DownloadFolder = root, MaxConcurrentDownloads = maxConcurrent, LowPriorityDownloads = false };
         settings.Normalize();
         var manager = new DownloadManager(tools, () => settings, null, Path.Combine(root, "downloads.json"));
         var done = new TaskCompletionSource<DownloadItem>(TaskCreationOptions.RunContinuationsAsynchronously);

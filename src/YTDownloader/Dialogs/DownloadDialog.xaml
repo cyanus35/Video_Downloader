@@ -197,19 +197,29 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{local:T '구간'}" Style="{StaticResource FormLabel}" VerticalAlignment="Top" Margin="0,6,14,0" />
                 <StackPanel Grid.Column="1">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBox x:Name="ClipStartBox" Width="96" MaxLength="12" HorizontalContentAlignment="Center"
-                                 AutomationProperties.Name="{local:T '시작 시각'}"
-                                 TextChanged="ClipBox_TextChanged" LostKeyboardFocus="ClipBox_LostKeyboardFocus" />
-                        <TextBlock Text="~" Margin="10,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" />
-                        <TextBox x:Name="ClipEndBox" Width="96" MaxLength="12" HorizontalContentAlignment="Center"
-                                 AutomationProperties.Name="{local:T '끝 시각'}"
-                                 TextChanged="ClipBox_TextChanged" LostKeyboardFocus="ClipBox_LostKeyboardFocus" />
-                        <TextBlock x:Name="ClipLengthText" Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" />
-                        <Button x:Name="ClipResetButton" Style="{StaticResource LinkButton}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                Content="{local:T '전체'}" Click="ClipReset_Click" Visibility="Collapsed" />
-                    </StackPanel>
-                    <local:RangeBar x:Name="ClipBar" Margin="0,8,0,0" RangeChanged="ClipBar_RangeChanged" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox x:Name="ClipStartBox" Width="96" MaxLength="12" HorizontalContentAlignment="Center"
+                                     AutomationProperties.Name="{local:T '시작 시각'}"
+                                     TextChanged="ClipBox_TextChanged" LostKeyboardFocus="ClipBox_LostKeyboardFocus" />
+                            <TextBlock Text="~" Margin="10,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" />
+                            <TextBox x:Name="ClipEndBox" Width="96" MaxLength="12" HorizontalContentAlignment="Center"
+                                     AutomationProperties.Name="{local:T '끝 시각'}"
+                                     TextChanged="ClipBox_TextChanged" LostKeyboardFocus="ClipBox_LostKeyboardFocus" />
+                            <!-- 구간이 여럿이면 지금 고치는 구간의 색 -->
+                            <Ellipse x:Name="ClipColorDot" Width="10" Height="10" Margin="14,1,-6,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <TextBlock x:Name="ClipLengthText" Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" />
+                            <Button x:Name="ClipResetButton" Style="{StaticResource LinkButton}" Margin="14,0,0,0" VerticalAlignment="Center"
+                                    Content="{local:T '전체'}" Click="ClipReset_Click" Visibility="Collapsed" />
+                        </StackPanel>
+                        <Button x:Name="ClipAddButton" Grid.Column="1" Style="{StaticResource LinkButton}" Margin="14,0,0,0" VerticalAlignment="Center"
+                                Content="{local:T '+ 구간 추가'}" Click="ClipAdd_Click" />
+                    </Grid>
+                    <local:RangeBar x:Name="ClipBar" Margin="0,8,0,0" Changed="ClipBar_Changed" />
                 </StackPanel>
             </Grid>
 
